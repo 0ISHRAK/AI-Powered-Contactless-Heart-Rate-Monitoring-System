@@ -1,0 +1,609 @@
+\chapter{Background Study}
+
+This chapter provides the foundational context for the development and implementation
+of the proposed AI-Powered Contactless Multi-Parameter Health and Fitness Monitoring
+System. It begins with a comprehensive literature review that explores the physiological
+principles of Remote Photoplethysmography (rPPG), surveys the evolution of traditional
+signal-processing pipelines, examines the recent paradigm shift towards deep learning
+methods, reviews advances in heart rate variability estimation, and analyses
+clinical and emerging application domains. The chapter further discusses multi-modal
+contactless monitoring technologies and publicly available benchmarking datasets.
+Following the literature review, a detailed problem analysis identifies critical gaps
+and technical limitations in the current state-of-the-art, thereby establishing the
+targeted engineering focus for this project.
+
+% ─────────────────────────────────────────────
+\section{Literature Review}
+% ─────────────────────────────────────────────
+
+\subsection{Physiological Foundations of rPPG}
+
+Remote Photoplethysmography (rPPG) is a non-invasive optical technique that uses a
+camera to measure heart rate (HR) by analysing light reflectance changes due to blood
+flow dynamics beneath the skin, primarily from facial regions~\cite{debnath2025}.
+The technique exploits the optical properties of human skin, governed by Beer-Lambert's
+law, whereby light attenuation at a specific wavelength is determined by the absorption
+and scattering properties of the tissue~\cite{ref11}. During cardiac systole, the
+increased blood volume beneath the skin causes elevated light absorption; during
+diastole, reduced blood volume decreases absorption. These pulsatile oscillations in
+reflected light intensity are detectable by a standard RGB camera~\cite{debnath2025}.
+
+The rPPG signal contains two key components: a direct current (DC) component
+corresponding to the optical signal reflected from the tissue depending on tissue
+structure and average blood volume, and an alternating current (AC) component that
+fluctuates according to blood volume changes during each cardiac cycle~\cite{debnath2025}.
+Separating the AC component from the large DC background and from environmental noise
+constitutes the core computational challenge of rPPG signal processing~\cite{ref10}.
+
+Haemoglobin absorbs green light more effectively than red light, while green light
+penetrates deeper than blue light. Consequently, the green channel (520--580~nm) of
+a standard RGB camera yields the highest signal-to-noise ratio for cardiac pulse
+detection~\cite{debnath2025}. This characteristic has motivated the widespread use
+of green-channel-based rPPG methods as the simplest baseline approach. According to
+Pirzada et al.~\cite{ref10}, the variations caused by blood circulation through the
+external carotid artery during heartbeats result in subtle skin colour changes that
+are imperceptible to the human eye but detectable with a camera through signal
+processing. These variations form the physiological basis upon which all rPPG
+algorithms operate, whether conventional signal-processing pipelines or modern
+deep learning architectures.
+
+Chen et al.~\cite{ref6} further elaborate that minor fluctuations of reflected light
+carry physiological information including microcirculation perfusion, respiratory rate,
+oxygen saturation (SpO\textsubscript{2}), pulse rate, heart rate, and blood pressure,
+highlighting the remarkable richness of the rPPG signal for multi-parameter
+physiological monitoring. The rPPG signal is, however, strongly susceptible to
+interference from subject motion, facial expressions, skin tone variation, and
+illumination conditions, which necessitates robust signal extraction pipelines~\cite{debnath2025}.
+
+\subsection{Pioneering Work and Conventional Signal Processing Approaches}
+
+The field of rPPG was initiated by Verkruysse et al. in 2008, who first demonstrated
+that ambient-light cameras could detect cardiovascular signals from the human face
+without any physical sensors~\cite{debnath2025}. This foundational discovery opened a
+rich research tradition. Following this, Poh et al. formalised a non-contact
+multiparameter measurement framework using a webcam and Blind Source Separation (BSS)
+based on the JADE-ICA algorithm to isolate the cardiac pulse from RGB colour traces
+of the face, achieving a Pearson correlation coefficient $r > 0.9$ with contact-based
+pulse oximetry, though performance degraded significantly under subject
+motion~\cite{ref2}.
+
+The conventional workflow for rPPG, as reviewed by Lee et al.~\cite{ref11}, begins
+with recording or live video from a camera, followed by face detection and region of
+interest (ROI) cropping, rPPG signal extraction from ROI pixels by various methods,
+signal optimisation (filtering out unwanted frequencies), and finally HR estimation
+through frequency or time-domain analysis. Table~\ref{tab:conventional_methods}
+summarises the key conventional signal-processing approaches documented in the literature.
+
+\begin{table}[H]
+\centering
+\caption{Summary of Conventional Signal Processing Approaches for rPPG}
+\label{tab:conventional_methods}
+\small
+\begin{tabular}{>{\bfseries}p{2cm} p{5.5cm} p{4.5cm}}
+\toprule
+Method & Description & Key Limitation \\
+\midrule
+GREEN & Uses green channel average as primary pulse signal; highest SNR due to
+haemoglobin absorption peak~\cite{debnath2025} &
+Very sensitive to illumination changes and motion artefacts \\
+\midrule
+ICA & Blind Source Separation decomposes RGB signals into independent pulse
+components; assumption of component independence may reduce accuracy~\cite{ref6} &
+Poor accuracy under subject motion; computationally intensive \\
+\midrule
+PCA & Reduces dimensionality and extracts major orthonormal components from RGB
+traces, reducing noise~\cite{ref6} &
+Outperforms ICA in speed but may lose information such as respiratory signal hidden
+in motion artefacts \\
+\midrule
+CHROM & Linear chrominance combination modelling the pulse component; isolates
+pulse while suppressing specular artefacts~\cite{ref6} &
+Vulnerable to consistent specular distortion over time due to assumptions about
+skin-tone direction \\
+\midrule
+POS & Projects RGB-derived signals onto a plane orthogonal to the normalised
+skin-tone vector; less sensitive to distortion order than CHROM~\cite{ref6} &
+More vulnerable to inhomogeneous illumination spectra \\
+\midrule
+SSR/2SR & Extracts cardiac pulse using spatial subspace rotation of skin pixels;
+data-driven approach requiring no skin-tone priors~\cite{ref2} &
+Requires continuous camera-frame sequences; sensitive to ROI occlusion \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Lewandowska et al. proposed Principal Component Analysis (PCA) as an alternative to
+ICA for signal decomposition, demonstrating improved computational efficiency over
+ICA~\cite{ref2}. De Haan and Jeanne introduced the Chrominance-based (CHROM)
+algorithm, which models the pulse component as a linear combination of chrominance
+signals, providing robustness to specular reflection~\cite{ref6}. Chen et al.~\cite{ref6}
+elaborate that CHROM projects RGB channels into a chrominance subspace where the
+motion component is greatly reduced, and note that CHROM is expected to be more
+vulnerable when a consistent difference exists between the assumed and actual
+directions of specular distortion for each individual.
+
+Wang et al. introduced the Plane-Orthogonal-to-Skin (POS) algorithm, which projects
+the RGB signal onto a plane orthogonal to the normalised skin-tone vector in normalised
+RGB space~\cite{ref2,ref6}. POS demonstrated superior robustness to motion artefacts
+compared to both ICA and PCA in multiple comparative studies~\cite{ref2}.
+As Chen et al.~\cite{ref6} clarify, POS defines a plane orthogonal to the
+temporally normalised skin-tone direction and requires less accurate knowledge of
+the blood volume pulse (BVP) signature, making it more tolerant to distortions and
+reversing the order in which it eliminates distortions compared to CHROM.
+
+Pirzada et al.~\cite{ref10} note that despite the progress made by these conventional
+methods, no commercially available, clinically validated rPPG system has yet been
+established that comprehensively overcomes the challenges of real-world deployment,
+including motion, illumination variability, and demographic diversity.
+
+\subsection{Deep Learning Approaches}
+
+The integration of deep learning with rPPG has delivered substantial improvements
+in accuracy, particularly under challenging conditions of motion and illumination
+variability~\cite{debnath2025}. A comprehensive review by Debnath and
+Kim~\cite{debnath2025}, covering 145 articles, establishes that end-to-end and
+hybrid deep learning models have consistently outperformed traditional computer vision
+techniques in HR estimation. Lee et al.~\cite{ref11} confirm that deep learning
+approaches are proven more accurate than conventional computer vision methods due
+to their adaptive pattern learning and generalisation characteristics.
+
+\textbf{DeepPhys} (Chen and McDuff, 2018) introduced the first end-to-end method,
+a two-branch Convolutional Attention Network (CAN) that simultaneously processed
+appearance and motion frames to extract heart and breathing rates, achieving a
+Mean Absolute Error (MAE) of 2.38~bpm and Root Mean Square Error (RMSE) of
+4.57~bpm on the MAHNOB-HCI dataset~\cite{ref11}. \textbf{HR-CNN} employed two
+successive convolutional neural networks to first extract a BVP from a sequence of
+images and then estimate heart rate, achieving MAE of 1.84~bpm and RMSE of
+2.37~bpm on the PURE dataset~\cite{ref11}.
+
+\textbf{PhysNet} (Yu et al., 2019) proposed the first end-to-end Spatio-Temporal
+Network (STN) for rPPG, using a 3D CNN with temporal encoder-decoder to outperform
+2D-CNN approaches, achieving MAE of 3.78~bpm and RMSE of 5.10~bpm on
+MAHNOB-HCI~\cite{ref11}. \textbf{RhythmNet} used a CNN with gated recurrent units
+to form a spatiotemporal representation for HR estimation. \textbf{AutoHR} employed
+neural architecture search to discover temporal difference convolution as a strong
+backbone for rPPG signal capture from frame sequences~\cite{ref2}.
+
+\textbf{Meta-rPPG} (Lee et al., 2020) combined CNN and LSTM with transductive
+meta-learning, enabling fast adaptation to new test subjects with limited data,
+demonstrating MAE of 3.01~bpm and RMSE of 3.68~bpm on VIPL-HR, with a correlation
+coefficient of 0.85. \textbf{Dual-GAN} applied Generative Adversarial Networks to
+jointly model BVP and noise, achieving RMSE as low as 0.67~bpm on the UBFC-rPPG
+dataset. \textbf{PhysFormer++}~\cite{yu2023} introduced a SlowFast transformer
+architecture capable of learning both local and global temporal features, achieving
+state-of-the-art MAE of 3.25~bpm and RMSE of 3.97~bpm on MAHNOB-HCI.
+\textbf{RADIANT}~\cite{gupta2023} utilised MLP and transformer-based signal
+embeddings to effectively suppress noise interference, achieving MAE of 2.91~bpm
+and RMSE of 4.52~bpm on MAHNOB-HCI.
+
+Lan et al.~\cite{ref9} introduced a novel two-stage training deep neural network
+for estimating HR and HRV from camera videos. In the first stage, the model was
+pretrained on one million synthetic data points generated by superimposing
+single-frequency signals, and in the second stage, it was fine-tuned on public and
+custom datasets. Facial regions were divided into a $4 \times 4$ grid of 16 cells,
+with a light balance score computed per cell from the blue channel. The eight regions
+with the lowest (most uniform) light balance scores were selected for subsequent
+analysis. A Hamming-window filter was applied for trend removal before a
+transformer-based network performed the stronger filtering step. The method achieved
+HR accuracy of 0.867--0.983 under low light-balance conditions, outperforming both
+traditional filtering (0.167--0.417) and state-of-the-art neural network methods
+(0.783--0.917)~\cite{ref9}. This study demonstrates that light uniformity assessment,
+large-scale synthetic pretraining, and two-stage training are key factors in
+improving the accuracy of HRV estimation from camera videos.
+
+Table~\ref{tab:dl_comparison} provides a comparative overview of deep learning
+methods across standard benchmarks.
+
+\begin{table}[H]
+\centering
+\caption{Comparative Performance of Deep Learning Methods for rPPG-Based HR Estimation}
+\label{tab:dl_comparison}
+\small
+\begin{tabular}{>{\bfseries}p{2.8cm} p{4cm} p{2.3cm} p{1.8cm} p{1.8cm}}
+\toprule
+Method & Architecture & Dataset & MAE (bpm) & RMSE (bpm) \\
+\midrule
+DeepPhys & 2D CAN + VGG~\cite{ref11} & MAHNOB-HCI & 2.38 & 4.57 \\
+HR-CNN & 2-step 2D CNN~\cite{ref11} & PURE & 1.84 & 2.37 \\
+PhysNet & 3D CNN STN~\cite{ref11} & MAHNOB-HCI & 3.78 & 5.10 \\
+Meta-rPPG & CNN-LSTM + meta-learning & VIPL-HR & 3.01 & 3.68 \\
+Dual-GAN & Generative Adversarial~\cite{ref11} & UBFC-rPPG & 0.44 & 0.67 \\
+PhysFormer++ & SlowFast Transformer~\cite{yu2023} & MAHNOB-HCI & 3.25 & 3.97 \\
+RADIANT & MLP + Transformer~\cite{gupta2023} & MAHNOB-HCI & 2.91 & 4.52 \\
+Lan et al. & Two-stage DNN + Transformer~\cite{ref9} & Custom & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Heart Rate Variability Estimation from Facial Video}
+
+Heart rate variability (HRV) is the variation in time between consecutive heartbeats
+and is closely related to the autonomous nervous system (ANS), blood pressure,
+and mental well-being~\cite{ref3}. Research has established that HRV is a predictor
+of the prognosis of cardiovascular diseases including sudden cardiac death, coronary
+heart disease, hypertension, and chronic heart failure, as well as reflecting
+sleep quality and mental stress status~\cite{ref9}. Traditionally, HRV has been
+measured via ECG; however, long-term contact with ECG equipment carries risks of
+infection and skin allergies~\cite{ref9}.
+
+Extracting HRV from rPPG signals is significantly more challenging than simple HR
+estimation because HRV is sensitive to even small artefacts, and all errors accumulate
+to distort the final measurement. Unlike HR estimation, where errors in opposite
+directions partially cancel out, HRV analysis requires temporally locating heartbeats
+with a high degree of accuracy~\cite{ref2}. Gudi et al.~\cite{ref2} introduced a
+refined real-time rPPG pipeline with novel filtering and motion suppression, using
+a two-step wide and narrow band frequency filter to produce a clean blood volume
+pulse (BVP) waveform from which heartbeat peaks were detected and inter-beat
+intervals (IBIs) extracted. Their unsupervised pipeline required no rPPG-specific
+training and demonstrated state-of-the-art results on multiple public datasets.
+
+Odinaev et al.~\cite{ref3} presented WaveHRV, a novel HRV algorithm based on the
+Wavelet Scattering Transform technique, followed by adaptive bandpass filtering and
+IBI analysis, using MediaPipe FaceMesh for face detection and POS for rPPG signal
+extraction. WaveHRV achieved the lowest reported MAE of 10.5~ms and 6.15~ms for
+RMSSD and SDNN respectively on the UBFC-rPPG dataset, demonstrating the potential
+of wavelet-based approaches for improving HRV accuracy from camera videos.
+Their study also introduced an innovative preprocessing step to filter out noisy
+ground truth PPG signals, recognising that artefact-contaminated reference signals
+represent a major but frequently overlooked source of evaluation error in rPPG
+research~\cite{ref3}.
+
+Lan et al.~\cite{ref9} further advanced the field by developing a two-stage deep
+learning approach using transformer-based neural networks for joint HR and HRV
+estimation. Their study found that light balance uniformity on the face is a
+significant determinant of estimation accuracy, and proposed the use of the blue
+channel for evaluating the balance score of light irradiation. The RMSSD from the
+time domain achieved the lowest error compared to two competing neural network
+methods, and the correlation index for frequency-domain HRV was the highest,
+underscoring the value of large synthetic datasets and multi-stage training
+strategies for robust HRV estimation~\cite{ref9}.
+
+\subsection{Clinical and Emerging Application Domains}
+
+\subsubsection{Intensive Care and Hospital Monitoring}
+
+Van Esch et al.~\cite{ref4} conducted one of the most rigorous clinical evaluations
+of camera-based heart and respiration rate monitoring, involving 36 ICU patients
+recorded over a total of 699 hours in a tertiary care hospital. Their system used
+both RGB and near-infrared (NIR) cameras and evaluated heart rate monitoring against
+ECG and respiration rate against a contact-based reference. The 5~bpm agreement
+between camera and ECG-based heart rate measurements was 81.5\%, with a coverage
+of 81.9\%, demonstrating that camera-based monitoring can approach practical accuracy
+thresholds in clinical environments. The primary challenges encountered were limited
+facial visibility due to patient posture changes and irregular heart rates caused by
+cardiac arrhythmias~\cite{ref4}. For respiration rate monitoring, the 3~breaths/min
+agreement was 91.1\% with a coverage of 59.1\%, with irregular breathing patterns
+posing the main challenge. Van Esch et al. concluded that while a few challenges
+remain, camera-based monitoring shows real promise as a replacement for intermittent
+spot checks in general ward settings~\cite{ref4}. This study highlights that in
+real clinical environments, patient occlusion, room lighting variability, and
+physiological irregularity---not encountered in controlled laboratory
+experiments---substantially degrade system performance.
+
+\subsubsection{Telemedicine and AI-Integrated Remote Patient Monitoring}
+
+The integration of Artificial Intelligence into Remote Patient Monitoring (RPM)
+represents a major driver for rPPG adoption. Tsvetanov~\cite{ref5} reviews the
+role of AI technologies in RPM systems, emphasising that AI enables real-time
+monitoring, online analytics, and decision support in personalised healthcare
+services. During the COVID-19 pandemic, remote health monitoring systems became
+essential worldwide, with social distancing and quarantine measures restricting
+clinical visits and creating a surge in demand for remote healthcare through
+telemedicine platforms~\cite{debnath2025,ref11}. Hassanpour and Yang~\cite{ref12}
+note that the pandemic further accelerated interest in contactless vital sign
+monitoring technologies, highlighting the need for solutions that minimise physical
+contact and reduce cross-contamination risks.
+
+\subsubsection{Mobile and Aerial Sensing Platforms}
+
+The extension of rPPG to mobile camera platforms represents an emerging research
+frontier. Kasno et al.~\cite{ref7} investigated the feasibility of performing
+real-time moving-average rPPG (MA-rPPG) using a drone-mounted camera, where
+platform motion, vibration, and variable viewing distance introduce additional
+challenges beyond those encountered with fixed cameras. Using a DJI Tello
+micro-drone in controlled indoor conditions, the study demonstrated that continuous
+heart-rate estimation from a drone camera is feasible in a constrained hover-only
+setup, with agreement varying as a function of hover stability and effective facial
+resolution~\cite{ref7}. This work provides an experimental baseline for future
+motion-robust rPPG on mobile and aerial health-sensing platforms, pointing to
+potential deployment in smart home and ambient assisted living environments
+where fixed camera placement is not always feasible.
+
+\subsubsection{Seismocardiography via Smartphone Video}
+
+Beyond facial rPPG, Rahman et al.~\cite{ref8} introduced a novel approach using
+standard smartphone videos to capture contactless multichannel seismocardiography
+(SCG) from multiple chest locations. By attaching a grid of QR-coded stickers to
+the chest surface and using a deep learning object detector (YOLOv7) for sticker
+localisation and template tracking to monitor sticker displacements across video
+frames, the method extracted multichannel SCG maps representing the heart's
+mechanical activities. The algorithm accurately estimated HR from 1,968 SCG signals
+compared to gold-standard ECG, with bias $\pm$ 1.96~SD = $0.04 \pm 2.14$~bpm
+and Pearson correlation $r = 0.99$ ($p < 0.001$)~\cite{ref8}. This study
+demonstrates that the camera-based contactless approach is not limited to facial
+rPPG but can extend to chest-wall mechanical vibrations, broadening the potential
+of vision-based physiological monitoring.
+
+\subsection{Multi-Modal Contactless Vital Sign Monitoring}
+
+Hassanpour and Yang~\cite{ref12} provide a comprehensive review of contactless
+vital sign monitoring systems, highlighting a significant paradigm shift from early
+single-modality, single-parameter approaches to sophisticated multi-modal, multi-task
+systems. The primary sensing modalities for contactless monitoring include:
+vision-based methods (rPPG and motion analysis), radar-based methods using Doppler
+and FMCW radar, thermal imaging, and ambient sensing using WiFi CSI, RFID, and
+acoustic methods~\cite{ref12}. Each modality offers complementary strengths: RGB
+cameras provide rich physiological information in standard lighting; NIR cameras
+are effective in low-light conditions; radar can penetrate clothing and operate
+in darkness; thermal imaging captures temperature distributions associated with
+blood flow; and ambient sensing enables unobtrusive monitoring without dedicated
+wearable devices.
+
+Chen et al.~\cite{ref6} survey the breadth of physiological parameters
+measurable via rPPG and computer vision, including heart rate, HRV, SpO\textsubscript{2},
+respiratory rate, blood pressure, and skin perfusion. The authors note that while
+rPPG has excellent application prospects, the lack of uniformity and standardisation
+of contactless vital monitoring methods limits their application in remote healthcare
+and telehealth settings, and that several methods have been developed to improve
+heterogeneity of video signals caused by movement, lighting, and equipment~\cite{ref6}.
+
+The multi-task learning paradigm, where shared computational architectures
+simultaneously extract multiple vital signs, is particularly valuable in continuous
+monitoring scenarios such as telemedicine and intensive care, offering
+comprehensive and real-time health assessments~\cite{ref12}. Such multi-task
+systems can cross-reference data streams to detect anomalies or correlations
+between vital signs, providing more comprehensive health assessments than
+single-task approaches~\cite{ref12}.
+
+\subsection{Publicly Available Datasets for rPPG Research}
+
+A standardised benchmarking ecosystem has developed around several publicly available
+datasets~\cite{debnath2025}. Pirzada et al.~\cite{ref10} and Debnath and
+Kim~\cite{debnath2025} survey the principal benchmarks widely used in the literature,
+summarised in Table~\ref{tab:datasets}.
+
+The \textbf{UBFC-rPPG} dataset (42 participants, 18--45 years, 30~fps, Logitech
+C920, CMS50E pulse oximeter ground truth) is widely used for controlled-condition
+evaluation~\cite{debnath2025}. It was used as the primary validation benchmark
+by Odinaev et al.~\cite{ref3} for WaveHRV evaluation, demonstrating that even
+on this well-controlled dataset, contactless HRV estimation remains a challenging
+problem with non-trivial error margins.
+
+The \textbf{PURE} dataset (10 participants, six activity scenarios including head
+rotation and talking, 30~fps, CMS50E ground truth) provides challenging motion
+conditions and was used by Gudi et al.~\cite{ref2} among others for evaluating
+HRV extraction under realistic motion.
+
+The \textbf{VIPL-HR} dataset (107 participants, 2,378 videos, multiple cameras,
+varied poses and lighting, CONTEC CMS60C BVP ground truth) is the most ecologically
+valid benchmark for cross-demographic evaluation.
+
+The \textbf{MAHNOB-HCI} dataset (27 participants, 527 videos, Allied Stingray camera
+at 61~fps, 256~Hz ECG ground truth) is widely used for deep learning evaluation
+and represents a key benchmark in Table~\ref{tab:dl_comparison}.
+
+The \textbf{MMPD} dataset (33 subjects, Samsung Galaxy S22, Fitzpatrick skin
+types 3--6, four lighting conditions, four motion scenarios) is the most recent
+and demographically diverse, specifically designed to evaluate cross-demographic
+generalisability~\cite{debnath2025}.
+
+\begin{table}[H]
+\centering
+\caption{Key Publicly Available Datasets for rPPG Research}
+\label{tab:datasets}
+\small
+\begin{tabular}{>{\bfseries}p{2.3cm} p{1.2cm} p{1.2cm} p{2.2cm} p{2.5cm} p{2.5cm}}
+\toprule
+Dataset & Subjects & Videos & Camera & Frame Rate & Ground Truth \\
+\midrule
+MAHNOB-HCI & 27 & 527 & Allied Stingray & 61~fps (256~Hz ECG) & ECG/EEG \\
+PURE & 10 & 60 & CCD, 640$\times$480 & 30~fps & CMS50E Pulse Oximeter \\
+VIPL-HR & 107 & 2,378 & Logitech C310 & Varies & CONTEC CMS60C BVP \\
+UBFC-rPPG & 42 & 42 & Logitech C920 & 30~fps & CMS50E Pulse Oximeter \\
+COHFACE & 40 & 160 & Logitech C525 & 20~fps & CMS50E Pulse Oximeter \\
+MMPD & 33 & 660 & Samsung Galaxy S22 & 30~fps & HKG-07C Pulse Oximeter \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Gudi et al.~\cite{ref2} further identified a significant but underappreciated
+problem with existing rPPG datasets: ground truth signals from pulse oximeters and
+ECG are often plagued by artefacts caused by unwanted sensor movement and interference,
+leading to false peak detections and unreliable evaluation. To address this, they
+introduced \textbf{CleanerPPG}, a public collection of human-verified heartbeat
+peak annotations on ground truth signals of existing datasets, enabling more
+accurate, fairer, and standardised benchmarking~\cite{ref2}.
+
+\subsection{ROI Selection Strategies}
+
+Face tracking and Region of Interest (ROI) selection are among the most critical
+stages of BVP signal extraction~\cite{debnath2025}. The conventional approach
+applied the Viola-Jones algorithm for facial area detection~\cite{ref11}. A typical
+subsequent step involves skin segmentation methods: Lee et al.~\cite{ref11} identify
+various approaches including one-class SVM (OC-SVM), RGB-H-CbCr thresholding, and
+CONAIITE, followed by facial landmarking using Active Appearance Models (AAM),
+discriminative response map fitting (DRMF), or pose-free methods.
+
+More recent approaches use MediaPipe's 3D face mesh model, which provides 468 facial
+landmarks enabling precise anatomical ROI localisation. Odinaev et al.~\cite{ref3}
+used MediaPipe FaceMesh followed by skin segmentation in the YCbCr colour space
+to remove non-skin regions before spatial pooling. Studies consistently demonstrate
+that the forehead and bilateral cheeks yield superior pulse signal quality compared
+to the full-face average, as these regions contain greater capillary density and
+are less affected by lip or jaw motion artefacts~\cite{debnath2025}.
+
+Gudi et al.~\cite{ref2} employed Active Appearance Model (AAM)-based face modelling
+for skin pixel tracking, explicitly coupling 3D head pose estimation with motion
+suppression to reduce the influence of head movement on the extracted rPPG signal.
+They demonstrated that the choice of ROI strategy significantly affects both HR
+and HRV estimation accuracy, with face-model-based approaches outperforming
+simple bounding-box ROIs under motion conditions.
+
+Kasno et al.~\cite{ref7} confirmed that ROI stability is a dominant factor
+determining rPPG accuracy in non-standard capture scenarios. When the camera platform
+itself is mobile, ROI scale changes, compression noise, and periodic blur compound
+the standard motion artefact problem, motivating research into more robust ROI
+extraction under dynamic camera conditions. Similarly, van Esch et al.~\cite{ref4}
+found that limited facial visibility due to patient posture, occlusion by clinical
+staff, or equipment was the primary cause of coverage gaps in their ICU study,
+highlighting the importance of robust ROI tracking in real-world deployment.
+
+\subsection{Performance Metrics}
+
+The rPPG research community uses a standardised set of performance metrics for
+cross-study comparison~\cite{debnath2025,ref3}. The primary metrics are:
+
+\begin{align}
+\text{RMSE} &= \sqrt{\frac{1}{N}\sum_{t=1}^{N}\bigl(X_{\text{ref}}(t) - X_{\text{est}}(t)\bigr)^2} \\[4pt]
+\text{MAE} &= \frac{1}{N}\sum_{t=1}^{N}\bigl|X_{\text{ref}}(t) - X_{\text{est}}(t)\bigr| \\[4pt]
+\text{Pearson}~r &= \frac{\sum(X_{\text{ref}}-\bar{X}_{\text{ref}})(X_{\text{est}}-\bar{X}_{\text{est}})}
+  {\sqrt{\sum(X_{\text{ref}}-\bar{X}_{\text{ref}})^2 \cdot \sum(X_{\text{est}}-\bar{X}_{\text{est}})^2}}
+\end{align}
+
+where $X_{\text{ref}}$ denotes the reference HR from the contact sensor,
+$X_{\text{est}}$ the camera-estimated HR, and $N$ the number of measurement windows.
+For clinical acceptability, the rPPG community targets MAE $\leq 5$~bpm relative
+to a certified fingertip pulse oximeter under controlled conditions.
+
+For HRV evaluation, the Root Mean Square of Successive Differences (RMSSD) and
+Standard Deviation of Normal-to-Normal intervals (SDNN) are the primary time-domain
+metrics. Odinaev et al.~\cite{ref3} report these in milliseconds: lower RMSSD
+indicates elevated sympathetic nervous system activity (stress), while higher
+RMSSD reflects parasympathetic dominance (relaxation). The study also evaluates
+frequency-domain HRV metrics. In clinical settings, van Esch et al.~\cite{ref4}
+use a 5~bpm agreement window for heart rate and a 3~breaths/min agreement window
+for respiration rate to assess system usability for replacing clinical spot checks.
+
+% ─────────────────────────────────────────────
+\section{Problem Analysis}
+% ─────────────────────────────────────────────
+
+\subsection{Limitations of Existing Systems}
+
+Despite significant progress in rPPG technology, critical limitations persist across
+the literature~\cite{debnath2025,ref10,ref11,ref12}:
+
+\begin{enumerate}[leftmargin=*, label=\textbf{L\arabic*.}]
+
+  \item \textbf{Controlled-Environment Bias:}
+    The overwhelming majority of published studies were conducted in controlled
+    laboratory settings with restricted motion and optimal lighting. As reported
+    by Debnath and Kim~\cite{debnath2025}, systems optimised for such conditions
+    routinely fail in realistic environments where illumination naturally varies and
+    natural head movements occur. Van Esch et al.~\cite{ref4} confirmed this in their
+    ICU study, where real-world challenges including irregular heart rates, patient
+    posture changes, and room lighting variability substantially degraded accuracy
+    compared to laboratory benchmarks. RMSE values reported in controlled settings
+    (typically 1--5~bpm) can rise to 8--12~bpm under unconstrained conditions.
+
+  \item \textbf{Single-ROI Fragility:}
+    Many traditional pipelines rely on a single ROI (typically only the forehead),
+    making them fragile when the region is occluded by hair, a hat, or a change in
+    head angle. Gudi et al.~\cite{ref2} demonstrated that face-model-based adaptive
+    ROI selection provides significantly more robust signal extraction under motion.
+    Odinaev et al.~\cite{ref3} employed skin segmentation within MediaPipe-extracted
+    ROIs to further refine skin pixel selection and exclude non-skin regions that
+    degrade signal quality. A multi-ROI strategy using forehead, left cheek, and
+    right cheek provides adaptive redundancy, as advocated across multiple studies.
+
+  \item \textbf{Motion Artefact Sensitivity:}
+    Conventional signal-filtering methods (ICA, PCA) struggle to isolate the true
+    cardiac pulse from artefacts caused by motion-induced colour changes, particularly
+    when subject movement frequencies overlap with the HR frequency band
+    (0.75--2.5~Hz)~\cite{ref11}. Gudi et al.~\cite{ref2} showed that 3D head pose
+    tracking combined with motion suppression before frequency filtering significantly
+    reduces this problem. Kasno et al.~\cite{ref7} further demonstrated that when
+    the camera platform itself is mobile, motion artefacts compound dramatically,
+    representing an open engineering challenge for non-stationary rPPG applications.
+
+  \item \textbf{Skin-Tone and Demographic Bias:}
+    Most public datasets are skewed towards lighter skin tones and narrow age ranges.
+    Debnath and Kim~\cite{debnath2025} identify this as a critical limitation,
+    noting that models trained on such datasets generalise poorly to individuals
+    with darker skin tones or atypical physiological parameters. Lee et al.~\cite{ref11}
+    echo this concern, emphasising that skin-tone diversity must be addressed to
+    ensure equity in rPPG-based health monitoring. The MMPD dataset was specifically
+    designed to address this gap by including Fitzpatrick skin types 3--6.
+
+  \item \textbf{HRV Estimation Accuracy:}
+    Extracting accurate HRV from rPPG signals remains significantly more challenging
+    than HR estimation. Odinaev et al.~\cite{ref3} note that all currently listed
+    HRV algorithms suffer from relatively poor results compared to contact-based
+    ground truth, and that HRV is highly sensitive to noise. Gudi et al.~\cite{ref2}
+    found that many methods that show good HR performance are unsuitable for HRV
+    analysis because they do not provide accurate beat-location timing. Lan et
+    al.~\cite{ref9} further highlight that models trained on limited data have a
+    significant lack of generalisability when addressing diverse skin tones and
+    motion states for HRV estimation.
+
+  \item \textbf{Deep Learning Data Requirements and Computational Cost:}
+    While deep learning methods achieve state-of-the-art accuracy, they require
+    large labelled training datasets and significant computational resources for
+    inference, making real-time deployment on commodity hardware
+    challenging~\cite{ref11}. Lan et al.~\cite{ref9} specifically address this
+    limitation by proposing a method for generating one million synthetic training
+    examples through signal superposition, demonstrating a scalable approach to
+    data augmentation for rPPG deep learning models.
+
+  \item \textbf{Multi-Parameter Monitoring Gap:}
+    The majority of existing rPPG systems focus on heart rate alone, while clinical
+    monitoring demands simultaneous assessment of multiple vital signs. Chen et
+    al.~\cite{ref6} and Hassanpour and Yang~\cite{ref12} both identify the
+    transition towards multi-parameter systems as a key research direction.
+    The lack of uniformity and standardisation of contactless vital monitoring
+    methods limits their application in remote healthcare settings~\cite{ref6}.
+
+  \item \textbf{Privacy and Video Compression:}
+    Continuous facial video capture raises data privacy concerns, a challenge
+    identified across multiple review studies~\cite{ref10,ref11,ref12}. Additionally,
+    video compression artefacts introduced by codecs such as H.264 can significantly
+    degrade rPPG signal quality by removing the subtle colour variations that carry
+    physiological information, as documented by Gudi et al.~\cite{ref2} who
+    investigated the effect of video compression on ground truth signal quality.
+
+\end{enumerate}
+
+\subsection{Research Gaps Addressed by This Project}
+
+Based on the foregoing analysis and guided by the research literature, this project
+addresses the following identified gaps:
+
+\begin{itemize}[leftmargin=*]
+
+  \item \textbf{Gap 1 --- Real-Time Multi-ROI Pipeline on Commodity Hardware:}
+    A practical, real-time, open-source rPPG prototype for commodity hardware is
+    needed that combines adaptive multi-ROI selection (forehead, bilateral cheeks)
+    with a hybrid CHROM+POS signal extraction pipeline, validated under diverse
+    lighting conditions. This addresses the controlled-environment bias and single-ROI
+    fragility identified by Debnath and Kim~\cite{debnath2025} and Gudi et
+    al.~\cite{ref2}.
+
+  \item \textbf{Gap 2 --- Systematic Algorithm Comparison:}
+    A systematic comparative evaluation of multiple conventional algorithms
+    (GREEN, CHROM, POS) on the same hardware and dataset is lacking, which would
+    provide actionable guidance on algorithm selection for resource-constrained
+    deployment. Lee et al.~\cite{ref11} and Chen et al.~\cite{ref6} both note
+    that the non-uniform evaluation conditions across studies make direct comparison
+    difficult.
+
+  \item \textbf{Gap 3 --- Integrated HRV and Stress Monitoring:}
+    Most existing systems report HR only. Integration of a stress-monitoring module
+    via RMSSD-based HRV computation alongside real-time HR would extend the system
+    beyond basic pulse measurement and towards the mental health and autonomic
+    nervous system monitoring applications identified by Odinaev et al.~\cite{ref3}
+    and Gudi et al.~\cite{ref2}.
+
+  \item \textbf{Gap 4 --- Clinical-Grade Validation Against Reference Devices:}
+    Building on the methodology of van Esch et al.~\cite{ref4}, validation of the
+    proposed system against a certified fingertip pulse oximeter under diverse
+    lighting and motion conditions is essential to bridge the gap between laboratory
+    performance and real-world clinical applicability.
+
+  \item \textbf{Gap 5 --- Accessible GUI for Non-Expert Users:}
+    A user-friendly GUI providing live feedback makes the technology accessible to
+    non-expert users in home and telemedicine contexts. Tsvetanov~\cite{ref5} and
+    Hassanpour and Yang~\cite{ref12} both emphasise that user-facing interfaces
+    are a critical enabler for adoption of AI-powered remote monitoring in
+    telemedicine and remote patient monitoring platforms.
+
+\end{itemize}

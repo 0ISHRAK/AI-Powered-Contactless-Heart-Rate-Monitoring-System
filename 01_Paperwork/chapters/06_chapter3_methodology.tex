@@ -1,0 +1,249 @@
+\chapter{Research Methodology}
+
+This chapter presents the complete research methodology and technical design of the
+AI-Powered Contactless Multi-Parameter Health and Fitness Monitoring System.  It
+details the overall system architecture, the procedures for data acquisition and
+pre-processing, the core algorithms and mathematical models for rPPG signal
+extraction, and the modular software architecture that structures the end-to-end
+data flow from raw video input to real-time physiological parameter output.
+
+\section{Proposed Framework}
+
+The camera-based heart rate monitoring system is developed using a structured
+Software Development Life Cycle (SDLC) approach with iterative refinement cycles.
+The proposed framework implements a multi-stage processing pipeline designed to
+operate in real time on a standard consumer PC or laptop.
+
+Figure~\ref{fig:system_architecture} Illustrates the complete system architecture.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{Diagram1.png}
+\caption{Complete system architecture of the AI-powered contactless heart rate monitoring system. The pipeline is organized into five processing stages with an adaptive ROI feedback mechanism.}
+\label{fig:system_architecture}
+\end{figure}
+
+The framework operates as follows.  The RGB camera continuously streams video at
+30~fps or higher to the OpenCV capture module.  Each frame is passed to the face
+detection module, which uses MediaPipe's 3D face mesh to locate the face and extract
+468 facial landmarks.  The adaptive ROI selection module derives three skin patches:
+the forehead region, the left cheek, and the right cheek.  Each ROI is spatially
+pooled by computing the mean R, G, and B values across the skin pixels of that
+region.  The resulting three-channel time series is detrended to remove slow
+baseline drift, then passed through the CHROM and POS decomposition algorithms to
+isolate the pulsatile component.  A band-pass filter (0.7--4~Hz, Butterworth
+second-order) removes out-of-band noise.  The dominant frequency is identified via
+FFT over a rolling 10-second window, converted to bpm.  Simultaneously, inter-beat
+intervals are computed for HRV analysis, enabling the stress-monitoring module.
+All outputs are displayed in real time on the GUI dashboard.
+
+\section{Data Set Analysis}
+
+\subsection{Data Collection Strategy}
+
+The development and validation of the rPPG system relies on two complementary data
+sources: publicly available benchmark datasets and a custom-collected validation set.
+
+\textbf{Benchmark datasets:} The \textbf{PURE} and \textbf{UBFC-rPPG} datasets are
+adopted as primary benchmarks, as they are widely used in the literature and include
+ground-truth HR from a calibrated pulse oximeter (CMS50E), enabling direct comparison
+with published methods~\cite{debnath2025}.  Both datasets provide facial videos at
+approximately 30~fps with a resolution of 640$\times$480 pixels, matching our
+target deployment conditions.
+
+\textbf{Custom validation set:} A small controlled dataset is collected from volunteer
+participants in an indoor environment under three lighting conditions: standard
+fluorescent overhead lighting (~300~lux), natural window light, and dim ambient
+lighting (~50~lux).  Participants perform four activities: resting (static face),
+slow head rotation (yaw $\pm$30$^\circ$), talking, and shallow breathing exercises.
+Simultaneous reference HR measurements are obtained using a certified fingertip
+pulse oximeter (CMS50D).  Video is captured using a Logitech C920 webcam at
+1080p/30~fps.  Participants provide informed consent; all video data is processed
+on-device and not stored beyond the experiment session.
+
+\subsection{Data Pre-Processing}
+
+The pre-processing pipeline transforms raw video frames into clean, analysis-ready
+RGB time series through the following sequential steps:
+
+\begin{enumerate}[leftmargin=*, label=\textbf{Step \arabic*:}]
+  \item \textbf{Frame Extraction and Resizing:} Raw frames are resized to
+    a standardised 640$\times$480 resolution to ensure consistent processing load.
+    A running buffer of the most recent $N_w = 300$ frames (10~s at 30~fps) is
+    maintained as the analysis window.
+
+  \item \textbf{Face Detection and Landmark Extraction:} MediaPipe's 3D face mesh
+    model is applied to each frame to detect the face and extract 468 3D landmarks.
+    If the face is not detected in a frame, the previous landmark positions are
+    extrapolated to maintain continuity.  If detection fails for more than 1~second,
+    an alert is triggered in the GUI.
+
+  \item \textbf{ROI Mask Generation:} Three anatomical ROIs are computed from the
+    landmark coordinates: (i)~\textit{Forehead ROI}---landmarks spanning the
+    supraorbital region above the eyebrows; (ii)~\textit{Left Cheek ROI}---landmarks
+    on the left zygoma; (iii)~\textit{Right Cheek ROI}---landmarks on the right
+    zygoma.  Pixels within each ROI are selected using polygon masking with a slight
+    erosion (3-pixel morphological erosion) to exclude edge pixels susceptible to
+    illumination gradients.
+
+  \item \textbf{Skin Pixel Filtering:} A skin-colour filter in the YCbCr colour
+    space removes non-skin pixels within the ROI mask.  This is particularly
+    important for the forehead ROI, which may contain hairline pixels.
+
+  \item \textbf{Spatial Pooling:} The mean R, G, and B values across all valid
+    skin pixels within each ROI are computed per frame, yielding three RGB time
+    series $\mathbf{C}(t) = [R(t),\, G(t),\, B(t)]^\top$ for each ROI.
+
+  \item \textbf{Temporal Normalisation:} Each channel is normalised by dividing
+    by its temporal mean over the analysis window to produce a dimensionless signal
+    representing relative colour variation.
+
+  \item \textbf{Detrending:} A smoothing-based detrending algorithm is applied
+    to remove slow-varying trends (caused by illumination drift) from each channel
+    while preserving the high-frequency pulsatile component.
+\end{enumerate}
+
+\section{Algorithm and Model Analysis}
+
+\subsection{CHROM Algorithm}
+
+The Chrominance-Based (CHROM) algorithm~\cite{ref3} models the rPPG signal
+as a linear combination of the normalised chrominance signals of the skin.  Given
+temporally normalised RGB channels $\tilde{R}$, $\tilde{G}$, $\tilde{B}$, two
+chrominance signals are formed:
+\begin{align}
+  X_s &= 3\tilde{R} - 2\tilde{G} \\
+  Y_s &= 1.5\tilde{R} + \tilde{G} - 1.5\tilde{B}
+\end{align}
+The rPPG signal is then extracted as:
+\begin{equation}
+  S_{\text{CHROM}} = X_s - \alpha Y_s, \quad \alpha = \frac{\sigma(X_s)}{\sigma(Y_s)}
+\end{equation}
+where $\sigma(\cdot)$ denotes the standard deviation over the analysis window.
+The scalar $\alpha$ minimises the residual motion component in the spectral domain.
+
+\subsection{POS Algorithm}
+
+The Plane-Orthogonal-to-Skin (POS) algorithm~\cite{ref7} projects the
+temporally normalised RGB signal onto a plane orthogonal to the skin-tone vector
+$\mathbf{u} = [1, 1, 1]^\top / \sqrt{3}$ in normalised RGB space:
+\begin{equation}
+  \mathbf{H}(t) = \mathbf{P} \cdot \mathbf{C}_n(t), \quad
+  \mathbf{P} = \begin{bmatrix} 0 & 1 & -1 \\ -2 & 1 & 1 \end{bmatrix}
+\end{equation}
+The rPPG signal is formed as:
+\begin{equation}
+  S_{\text{POS}} = H_1 + \frac{\sigma(H_1)}{\sigma(H_2)} H_2
+\end{equation}
+POS has demonstrated superior performance to ICA and CHROM under motion conditions
+in multiple comparative studies~\cite{ref7,debnath2025}.
+
+\subsection{Band-Pass Filtering}
+
+A second-order zero-phase Butterworth band-pass filter is applied to the extracted
+rPPG signal with cutoff frequencies $f_l = 0.7\,\text{Hz}$ (42~bpm) and
+$f_h = 4.0\,\text{Hz}$ (240~bpm), covering the full physiological HR range:
+\begin{equation}
+  S_{\text{filtered}}(t) = \text{BPF}_{[f_l,\,f_h]}(S_{\text{rPPG}}(t))
+\end{equation}
+Zero-phase filtering (using \texttt{scipy.signal.filtfilt}) is used to prevent
+phase distortion that would otherwise shift the detected peak positions, degrading
+inter-beat interval accuracy.
+
+\subsection{Heart Rate Estimation via FFT}
+
+Over a rolling $N_w = 300$-sample (10~s) window, the power spectral density (PSD)
+of the filtered signal is computed using the Fast Fourier Transform:
+\begin{equation}
+  \text{PSD}(f) = \left|\mathcal{F}\{S_{\text{filtered}}\}(f)\right|^2
+\end{equation}
+The dominant frequency $f_{\text{HR}}$ is identified as the frequency within the
+band $[0.7, 4.0]\,\text{Hz}$ that maximises the PSD.  Heart rate in bpm is:
+\begin{equation}
+  \text{HR} = 60 \times f_{\text{HR}}
+\end{equation}
+The window slides forward by 1~second on each update, providing a smooth,
+continuously updating HR estimate.
+
+\subsection{Heart Rate Variability Analysis}
+
+For stress monitoring, inter-beat intervals (IBIs) are computed from the temporal
+positions of peaks in the filtered time-domain rPPG signal, detected using
+\texttt{scipy.signal.find\_peaks} with adaptive prominence thresholding.
+The Root Mean Square of Successive Differences (RMSSD) metric---a validated
+short-term HRV indicator---is computed as:
+\begin{equation}
+  \text{RMSSD} = \sqrt{\frac{1}{M-1}\sum_{k=1}^{M-1}(\text{IBI}_{k+1} - \text{IBI}_k)^2}
+\end{equation}
+where $M$ is the number of detected peaks in the analysis window.  Lower RMSSD
+values are associated with elevated sympathetic nervous system activity (stress);
+higher values indicate parasympathetic dominance (relaxation)~\cite{ref3}.
+
+\section{Explanation of Different Modules}
+
+The software architecture is organised into five discrete, interconnected modules
+as illustrated in Figure~\ref{fig:module_diagram}.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{DD.png}
+\caption{Modular software architecture showing the five processing modules and their interconnections.}
+\label{fig:module_diagram}
+\end{figure}
+
+\subsection*{Module 1: Requirements Analysis and System Design}
+
+This module defines the architectural data flow from raw video frames to the
+final pulse output.  It specifies the error budget (target MAE $\leq$ 5~bpm,
+RMSE $\leq$ 8~bpm), processing latency threshold ($<$500~ms), and hardware
+constraints (standard consumer webcam, i5/i7 CPU, no GPU requirement).  The
+system architecture diagram (Figure~\ref{fig:system_architecture}) is produced
+by this module and serves as the engineering specification throughout development.
+
+\subsection*{Module 2: Video Input and Image Processing}
+
+This module uses \texttt{OpenCV} (\texttt{cv2.VideoCapture}) to capture the live
+camera stream, resize frames, and pass them to the face detection layer.
+MediaPipe's Face Mesh model runs on each frame, producing 468 3D landmarks.
+The ROI selection sub-module computes polygon masks for the forehead and bilateral
+cheeks.  A skin-colour filter in YCbCr space (standard thresholds: $Cb \in [77, 127]$,
+$Cr \in [133, 173]$) refines the skin mask within each ROI.  The spatial pooling
+sub-module computes mean RGB values across all valid pixels in each ROI per frame.
+
+\subsection*{Module 3: Signal Processing Pipeline}
+
+Using \texttt{NumPy} and \texttt{SciPy}, this module implements:
+(i)~temporal normalisation; (ii)~detrending; (iii)~CHROM and POS signal
+decomposition; (iv)~second-order zero-phase Butterworth band-pass filtering;
+(v)~FFT-based HR estimation over a sliding 10-second window; and
+(vi)~peak-detection-based IBI computation for HRV analysis.  The three ROI signals
+are processed independently and fused by weighted averaging, with weights
+proportional to the signal quality index (ratio of in-band to total spectral power)
+of each ROI.
+
+\subsection*{Module 4: Output Visualisation (GUI)}
+
+A graphical user interface developed using \texttt{PyQt5} displays:
+(i)~the live annotated camera feed with ROI overlays and face bounding box;
+(ii)~the real-time heart rate reading (large digital display, updated each second);
+(iii)~a rolling 10-second rPPG waveform plot (\texttt{pyqtgraph});
+(iv)~a heart rate history trend chart (last 60~seconds);
+(v)~an HRV/RMSSD stress indicator gauge; and
+(vi)~system status indicators (face detected, signal quality level).
+
+\subsection*{Module 5: Testing, Validation and Optimisation}
+
+This module implements the comparative accuracy evaluation against the reference
+pulse oximeter using MAE, RMSE, and Pearson $r$ metrics.  Testing proceeds in three
+phases: (i)~controlled conditions (static subject, standard lighting);
+(ii)~challenging conditions (head motion, speech, dim lighting);
+(iii)~benchmark dataset evaluation (PURE, UBFC-rPPG).  Iterative optimisation
+adjusts filter parameters, ROI selection heuristics, and the CHROM/POS fusion
+weights to maximise accuracy under target deployment conditions.
+Motion compensation algorithms (temporal skin-tone correction) are introduced
+if accuracy under motion falls below the target threshold. 
+
+% ═══════════════════════════════════════════════
+%  REFERENCES
+% ═══════════════════════════════════════════════
+

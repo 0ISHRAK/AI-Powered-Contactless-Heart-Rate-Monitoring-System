@@ -1,0 +1,292 @@
+\chapter{Introduction}
+
+Cardiovascular diseases, stress-related disorders, and lifestyle-induced illnesses
+collectively represent the most critical global health burden of the twenty-first
+century.  According to the World Health Organization, cardiovascular conditions are
+the leading cause of mortality worldwide, responsible for an estimated 17.9~million
+deaths annually.  Consequently, the continuous monitoring of key physiological
+parameters---particularly heart rate---has become a cornerstone of both preventive
+healthcare and active fitness management.
+
+Historically, collecting this critical data has relied on contact-based sensors such
+as Electrocardiogram (ECG) electrodes and fingertip pulse oximeters~\cite{debnath2025}.
+While effective in controlled clinical settings, these tools are intrusive, potentially
+unhygienic, and highly impractical for continuous long-term monitoring, particularly
+for vulnerable groups such as neonates, elderly patients, or burn victims.
+
+In response to the growing global demand for accessible and non-invasive health
+technologies, this project introduces an \textbf{AI-Powered Contactless
+Multi-Parameter Health and Fitness Monitoring System Using Computer Vision}.
+By exploiting the principles of Remote Photoplethysmography (rPPG), the proposed
+system leverages standard RGB cameras to detect minute heartbeat-driven colour
+variations in human skin, translating them into reliable physiological data.
+Verkruysse et al.~\cite{ref8} first demonstrated that ambient-light
+cameras could detect such cardiovascular signals, initiating a rich research
+tradition that this project extends into a practical, real-time prototype.
+
+This chapter outlines the foundational elements of the project, detailing the core
+problem statement, motivations, research objectives, the system's broad significance,
+its technical contributions, and the complex engineering challenges involved in
+processing dynamic, noise-susceptible visual data into real-time medical insights.
+
+\section{Problem Statement}
+
+As heart disease and stress levels rise globally, continuous heart rate monitoring
+has become increasingly essential for assessing cardiovascular health, fitness, and
+overall well-being.  Traditionally, measuring this fundamental physiological
+biomarker relies on contact sensors: ECG electrodes, chest straps, or fingertip
+pulse oximeters.  While effective, contact-based methods present significant
+drawbacks.  They are often inconvenient, uncomfortable, and unhygienic; they
+restrict patient mobility and can discourage long-term adherence; and they carry a
+measurable cross-infection risk when shared across multiple patients.
+
+Furthermore, peripheral conditions---such as burns, sensitive skin, cognitive
+impairment, or neonatal fragility---make physical-contact monitoring medically
+inadvisable or physiologically unreliable.  The rapid expansion of telemedicine
+and remote patient care further exposes the inadequacy of sensor-dependent
+approaches, which require physical proximity and professional handling.
+
+To address these limitations, this project designs and validates a robust,
+camera-based contactless system capable of measuring heart rate in real time using
+a standard RGB camera.  By analysing video feeds of a user's face to detect
+minute, pulse-driven changes in skin colour, the system eliminates the need for
+wearable sensors or adhesive electrodes.  The primary challenge is extracting a
+reliable physiological signal from a noisy, high-dimensional video stream under
+unconstrained real-world conditions including illumination variation, subject head
+motion, and skin-tone diversity.
+
+\section{Problem Background}
+
+Peripheral oxygen saturation and heart rate are critical physiological measures
+that clinicians observe to decide on emergency interventions.  These measures are
+typically determined using a contact-based pulse oximeter.  However, this approach
+poses difficulties in many cases: young children and neonates with fragile skin,
+patients with burns or dermatological conditions, and individuals with cognitive
+impairments who cannot tolerate wearable devices~\cite{debnath2025}.
+
+Traditional devices can also be cumbersome to wear for extended periods, and the
+shared use of physical sensors carries a risk of cross-infection---a concern
+dramatically amplified during the COVID-19 pandemic, which accelerated demand for
+contactless vital-sign measurement~\cite{ref12}.
+
+Non-contact methods offer a compelling alternative.  Capillary blood flow is
+directly related to heartbeats, and haemoglobin absorbs specific wavelengths of
+light at different rates during systole and diastole~\cite{ref2}.
+Remote sensing via an RGB camera can capture these subtle colour variations in skin
+tissue; however, non-contact methods are highly susceptible to environmental
+interference---including illumination changes, head motion, facial hair, and
+skin-pigmentation variability---which introduces substantial noise and degrades
+signal fidelity.  Developing a robust pipeline capable of handling these real-world
+constraints remains a significant open engineering challenge.
+
+\section{Research Objectives}
+
+The primary objectives of this research are as follows:
+
+\begin{enumerate}[leftmargin=*, label=\textbf{O\arabic*.}]
+  \item \textbf{Design and implement} a computer-vision and signal-processing
+    pipeline that measures heart rate from facial video captured by a standard
+    RGB webcam, without any physical contact with the user.
+
+  \item \textbf{Implement and evaluate} signal-processing algorithms including
+    MediaPipe-based face detection, multi-region adaptive ROI tracking, spatial
+    pooling, chrominance-based (CHROM) and POS decomposition, band-pass
+    filtering, and FFT-based peak detection for reliable cardiac pulse extraction.
+
+  \item \textbf{Achieve real-time performance} at $\geq$30~fps on commodity
+    hardware (standard laptop or desktop PC), with a processing latency below
+    500~ms per measurement window.
+
+  \item \textbf{Attain clinically acceptable accuracy}, targeting a Mean Absolute
+    Error (MAE) of $\leq$5~bpm and Root Mean Square Error (RMSE) of $\leq$8~bpm
+    relative to a certified fingertip pulse oximeter under controlled conditions.
+
+  \item \textbf{Validate the system robustly} by comparing its readings against a
+    reference pulse oximeter under various lighting conditions (indoor fluorescent,
+    natural light, dim ambient) and subject-motion scenarios (static, head rotation,
+    talking).
+
+  \item \textbf{Deliver a user-friendly GUI} that displays the live camera feed,
+    real-time heart rate reading, confidence indicator, and signal waveform
+    visualisation.
+
+  \item \textbf{Demonstrate applicability} in secondary use cases: fitness
+    monitoring, stress detection via HRV analysis, and remote patient monitoring
+    scenarios.
+\end{enumerate}
+
+\section{Motivations}
+
+The motivation for this project stems from several converging trends.  First, the
+rapid global increase in lifestyle illnesses---hypertension, cardiovascular disease,
+and anxiety-related disorders---creates an urgent need for accessible, continuous
+monitoring tools that patients can use in their own homes.  Second, the COVID-19
+pandemic revealed the critical importance of contactless health monitoring
+technologies for telemedicine and infection control~\cite{ref11}.  Third,
+advances in deep learning and traditional signal processing have matured rPPG
+technology to a point where publication-quality accuracy is achievable on consumer
+hardware~\cite{debnath2025}.
+
+A camera-based approach is particularly compelling because RGB cameras are
+ubiquitous---embedded in laptops, smartphones, and dedicated webcams---requiring
+no additional hardware investment for the end user.  This approach has the potential
+to democratise vital-sign monitoring, extending clinically relevant data collection
+to low-resource environments, rural settings, and home-care contexts where
+wearable medical devices are economically inaccessible.
+
+\section{Significance of the Research}
+
+The proposed system carries significant potential across several domains:
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Early Disease Detection:} The system can flag abnormally high or low
+    heart rates and irregular inter-beat intervals, providing an early warning for
+    stress, dehydration, anaemia, or underlying cardiac arrhythmias.
+
+  \item \textbf{Fitness and Performance Optimisation:} By tracking HR during workout
+    sessions, the system helps athletes and fitness enthusiasts maintain target heart
+    rate zones, measure aerobic recovery rates, and optimise training intensity.
+    Contact-based wrist straps used in gyms cause skin irritation during prolonged
+    use; a camera-based solution eliminates this issue~\cite{ref7}.
+
+  \item \textbf{Mental Health Monitoring:} HRV is a well-established indicator of
+    autonomic nervous system function and psychological stress.  By computing
+    inter-beat intervals from the rPPG signal, the system can detect stress spikes
+    and track anxiety patterns over time~\cite{ref3}.
+
+  \item \textbf{Telemedicine and Remote Patient Monitoring:} Patients can be
+    monitored during video consultations without requiring dedicated wearable
+    hardware, enabling post-surgery recovery tracking and backup ICU monitoring.
+    The 2020 Tokyo Olympics demonstrated the broadcast viability of rPPG, where
+    camera systems tracked archers' HR live from 12~m away~\cite{debnath2025}.
+
+  \item \textbf{Paediatric and Neonatal Care:} Contact sensors on the fragile skin
+    of neonates and infants cause pain and skin irritation.  Camera-based vital-sign
+    monitoring in NICUs offers a safer, non-invasive alternative~\cite{ref4}.
+\end{itemize}
+
+\section{Research Contribution}
+
+The expected contributions of this research include:
+
+\begin{itemize}[leftmargin=*]
+  \item A functional prototype of a camera-based heart rate monitor capable of
+    processing live webcam video and outputting real-time pulse readings.
+  \item Demonstrated real-time performance at $\geq$30~fps on standard consumer
+    hardware using Python-based open-source libraries.
+  \item An accuracy assessment comparing the camera-estimated HR against a reference
+    pulse oximeter across multiple environmental conditions.
+  \item A comparative evaluation of multiple rPPG signal-extraction algorithms
+    (GREEN channel, CHROM, POS) to identify the most accurate pipeline under
+    the target deployment conditions.
+  \item A comprehensive technical report documenting system design, algorithms,
+    testing methodologies, and results, together with guidelines for future
+    improvements and applications.
+  \item An open-source codebase providing a reproducible baseline for future
+    researchers building on rPPG technology.
+\end{itemize}
+
+\section{Complex Engineering Analysis}
+
+\subsection{Complex Engineering Problems}
+
+\begin{description}[leftmargin=2em, style=nextline]
+  \item[\textbf{WP1 -- Depth of Knowledge Required:}]
+    The project requires deep interdisciplinary knowledge spanning computer vision,
+    signal processing, and human physiology.  Advanced understanding of
+    optical physics (Beer-Lambert law, haemoglobin absorption spectra) is required
+    to model skin-colour changes, while digital signal processing expertise is
+    necessary to distinguish the low-amplitude cardiac signal from a high-noise
+    video background.
+
+  \item[\textbf{WP2 -- Range of Conflicting Requirements:}]
+    The development process involves balancing competing demands: accuracy versus
+    processing speed, sensitivity to weak pulse signals versus robustness to motion
+    artefacts, and algorithmic complexity versus deployment on lightweight hardware.
+    Environmental variations such as lighting changes and head movement directly
+    conflict with stable system operation.
+
+  \item[\textbf{WP3 -- Depth of Analysis Required:}]
+    The research involves abstract signal modelling to represent the physiological
+    cardiac pulse as a quasi-periodic component embedded within wideband video-colour
+    noise.  Innovative problem-solving is necessary to filter motion artefacts without
+    distorting the pulsatile signal, particularly in the overlapping frequency bands
+    where motion and cardiac signals co-exist.
+
+  \item[\textbf{WP4 -- Familiarity of Issues:}]
+    While heart rate monitoring is a well-established biomedical domain, the
+    non-contact camera-based method introduces entirely novel technical challenges
+    compared to traditional wearable biometric sensing.  There is no closed-form
+    solution; the system must operate robustly across a wide population with
+    diverse skin tones, ages, and physiological states.
+
+  \item[\textbf{WP5 -- Extent of Applicable Codes and Standards:}]
+    The system must consider medical device standards (ISO 81060-2 for non-invasive
+    blood pressure, ISO 9919 for pulse oximetry accuracy) and data privacy
+    regulations (GDPR, Bangladesh Digital Security Act) for handling facial video
+    and health data.  Adherence to software engineering standards (IEEE 829 test
+    documentation, ISO/IEC 25010 software quality) is also expected.
+
+  \item[\textbf{WP6 -- Extent of Stakeholder Involvement:}]
+    Multiple stakeholders with conflicting requirements must be accommodated:
+    patients prioritise comfort and non-intrusiveness; healthcare providers require
+    clinical reliability and measurable accuracy thresholds; software engineers must
+    balance feature richness against computational feasibility; and data protection
+    officers require privacy-preserving video handling.
+
+  \item[\textbf{WP7 -- Interdependence:}]
+    The system components---camera hardware, face detection algorithms, signal
+    extraction pipeline, and GUI---are tightly coupled.  Camera frame rate and
+    resolution directly constrain the achievable frequency resolution of the FFT;
+    face detection accuracy determines the quality of the ROI signal; and
+    filter parameters must be tuned jointly with the HR estimation algorithm.
+    A change in any single component propagates effects throughout the entire system.
+\end{description}
+
+\subsection{Complex Engineering Activities}
+
+\begin{description}[leftmargin=2em, style=nextline]
+  \item[\textbf{EA1 -- Range of Resources:}]
+    The project utilises diverse resources including consumer-grade RGB cameras
+    (640$\times$480 to 1080p), standard PC hardware, the Python 3.x ecosystem
+    (OpenCV, NumPy, SciPy, MediaPipe, PyQt5), and human participants for system
+    validation under an approved experimental protocol.
+
+  \item[\textbf{EA2 -- Level of Interactions:}]
+    The design resolves significant interaction issues among optical sensing
+    hardware, real-time image processing algorithms, physiological signal
+    decomposition modules, and the user-interface layer.
+
+  \item[\textbf{EA3 -- Innovation:}]
+    The system applies advanced computer vision and signal processing to a
+    biomedical monitoring problem, translating abstract physiological knowledge
+    into an engineering product.  The multi-ROI adaptive selection strategy and
+    the hybrid CHROM+POS pipeline represent a creative engineering synthesis of
+    existing techniques tailored to commodity hardware constraints.
+
+  \item[\textbf{EA4 -- Consequences to Society and Environment:}]
+    The system creates positive social impact by enabling remote health monitoring,
+    reducing unnecessary medical visits, and supporting healthcare equity.  The
+    environmental footprint is minimal; however, ethical privacy considerations
+    regarding the collection and processing of facial video data must be carefully
+    addressed through informed consent and on-device processing designs.
+
+  \item[\textbf{EA5 -- Familiarity of Issues:}]
+    This project extends well beyond prior academic coursework by integrating
+    real-time video analysis with biomedical monitoring, requiring synthesis of
+    knowledge from computer science, signal engineering, and medical science in
+    a deployable software system.
+\end{description}
+
+\section{Thesis Organisation}
+
+This report is structured as follows.  \textbf{Chapter 1} (this chapter) introduces
+the project, detailing the problem statement, objectives, motivations, significance,
+and engineering complexities.  \textbf{Chapter 2} provides a comprehensive background
+study, reviewing prior literature on rPPG technology, comparing existing approaches,
+identifying critical research gaps, and establishing the technical need for the
+proposed system.  \textbf{Chapter 3} presents the research methodology, encompassing
+the proposed system framework, data acquisition and pre-processing strategy,
+algorithm and model analysis, and the modular software architecture.
+
+

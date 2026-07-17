@@ -1,0 +1,83 @@
+\documentclass[12pt,a4paper]{report}
+
+% ─────────────────── Packages ────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\geometry{margin=1in}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{float} % for [H]
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{cite}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\setlength{\headheight}{17pt} % increase space
+\setlength{\headsep}{10pt}    % add gap below header
+
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{acronym}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, backgrounds, shadows}
+%\usepackage{algorithm}    % needs texlive-science — uncomment after: sudo apt install texlive-science
+%\usepackage{algpseudocode}
+
+% ─────────────────── Page Style ─────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\nouppercase{\leftmark}}
+\fancyhead[R]{}
+\fancyfoot[C]{\thepage}
+\renewcommand{\chaptermark}[1]{\markboth{CHAPTER \thechapter: #1}{}}
+
+% ─────────────────── Title Style ─────────────────
+\titleformat{\chapter}[display]
+  {\normalfont\Large\bfseries}
+  {\chaptername\ \thechapter}{12pt}{\huge}
+\titlespacing*{\chapter}{0pt}{-10pt}{20pt}
+
+% ─────────────────── TikZ Styles ─────────────────
+\tikzset{
+  block/.style={
+    rectangle, rounded corners=4pt, draw=black!70, thick,
+    fill=blue!10, text centered, text width=4.5cm,
+    minimum height=0.9cm, font=\small, drop shadow
+  },
+  wideblock/.style={
+    rectangle, rounded corners=4pt, draw=black!70, thick,
+    fill=green!10, text centered, text width=6cm,
+    minimum height=0.9cm, font=\small, drop shadow
+  },
+  decision/.style={
+    diamond, aspect=2, draw=black!70, thick,
+    fill=orange!15, text centered, text width=3cm,
+    font=\small, drop shadow
+  },
+  arrow/.style={-Stealth, thick, black!70},
+  dasharrow/.style={-Stealth, thick, dashed, black!50},
+  label/.style={font=\scriptsize, text=black!70},
+  module/.style={
+    rectangle, rounded corners=6pt, draw=black!80, very thick,
+    fill=white, text centered, text width=2.8cm,
+    minimum height=1cm, font=\small\bfseries
+  },
+  submodule/.style={
+    rectangle, draw=black!50, thin,
+    fill=gray!10, text centered, text width=2.5cm,
+    minimum height=0.8cm, font=\scriptsize
+  }
+}
+
+% ─────────────────── Document ──────────────────
